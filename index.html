@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Найди кактусы в саду!</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #2e5a2e;
+            padding: 20px;
+        }
+        #game-container {
+            position: relative;
+            width: 90vw;
+            max-width: 800px;
+            height: 80vh;
+            max-height: 700px;
+            border-radius: 30px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            border: 4px solid #4c7a3a;
+            background: #87CEEB;
+        }
+        #garden-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 0;
+        }
+        #icons-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .plant-icon {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            cursor: pointer;
+            transition: transform 0.2s, filter 0.2s;
+            border-radius: 50%;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            background: rgba(255,255,240,0.2);
+            padding: 4px;
+            object-fit: contain;
+            user-select: none;
+            pointer-events: auto;
+        }
+        .plant-icon:hover {
+            transform: scale(1.1);
+            filter: brightness(1.1);
+        }
+        .plant-icon.found {
+            border: 4px solid #2ecc71;
+            transform: scale(0.9);
+            filter: saturate(0.6);
+            cursor: default;
+            pointer-events: none;
+        }
+        #message {
+            margin-top: 20px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+            min-height: 50px;
+            padding: 8px 20px;
+            background: rgba(0,0,0,0.4);
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+        }
+        #reset-btn {
+            margin-top: 15px;
+            background: #3e6b2b;
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            font-size: 1.2rem;
+            border-radius: 40px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #1f3a14;
+            transition: 0.1s linear;
+        }
+        #reset-btn:hover {
+            background: #4f8536;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #1f3a14;
+        }
+        #reset-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #1f3a14;
+        }
+        @media (max-width: 600px) {
+            #game-container {
+                width: 95vw;
+                height: 60vh;
+            }
+            .plant-icon {
+                width: 50px;
+                height: 50px;
+            }
+            #message {
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <img id="garden-bg" src="garden.jpg" alt="Сад" onerror="this.style.display='none'">
+        <div id="icons-container"></div>
+    </div>
+    <div id="message">Найди 3 кактуса!</div>
+    <button id="reset-btn">🔄 Новая игра</button>
+
+    <script>
+        (function() {
+            const PLANT_FILES = ['cactus.png','lily.png','rose.png','tulip.png','sunflower.png'];
+            const CACTUS_FILE = 'cactus.png';
+            const TOTAL_CACTI = 3;
+            const TOTAL_ICONS = 25;
+
+            let plants = [];
+            let foundCacti = 0;
+            let gameOver = false;
+
+            const container = document.getElementById('icons-container');
+            const messageEl = document.getElementById('message');
+
+            function getRandomPosition(iconSize, containerWidth, containerHeight) {
+                const maxX = containerWidth - iconSize;
+                const maxY = containerHeight - iconSize;
+                return { x: Math.random() * maxX, y: Math.random() * maxY };
+            }
+
+            function generatePlants() {
+                const newPlants = [];
+                for (let i = 0; i < TOTAL_CACTI; i++) {
+                    newPlants.push({ file: CACTUS_FILE, found: false });
+                }
+                const nonCactus = PLANT_FILES.filter(f => f !== CACTUS_FILE);
+                while (newPlants.length < TOTAL_ICONS) {
+                    const randomFile = nonCactus[Math.floor(Math.random() * nonCactus.length)];
+                    newPlants.push({ file: randomFile, found: false });
+                }
+                for (let i = newPlants.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [newPlants[i], newPlants[j]] = [newPlants[j], newPlants[i]];
+                }
+                return newPlants;
+            }
+
+            function render() {
+                const containerRect = container.getBoundingClientRect();
+                const iconSize = window.innerWidth <= 600 ? 50 : 70;
+                container.innerHTML = '';
+                plants.forEach((plant) => {
+                    const img = document.createElement('img');
+                    img.src = plant.file;
+                    img.alt = plant.file.replace('.png', '');
+                    img.className = 'plant-icon';
+                    if (plant.found) img.classList.add('found');
+                    if (plant.x === undefined || plant.y === undefined) {
+                        const pos = getRandomPosition(iconSize, containerRect.width, containerRect.height);
+                        plant.x = pos.x;
+                        plant.y = pos.y;
+                    }
+                    img.style.left = plant.x + 'px';
+                    img.style.top = plant.y + 'px';
+                    img.style.width = iconSize + 'px';
+                    img.style.height = iconSize + 'px';
+                    img.addEventListener('click', function(e) {
+                        if (gameOver) return;
+                        if (plant.found) return;
+                        if (plant.file === CACTUS_FILE) {
+                            plant.found = true;
+                            img.classList.add('found');
+                            foundCacti++;
+                            if (foundCacti === TOTAL_CACTI) {
+                                gameOver = true;
+                                messageEl.textContent = '🎉 Поздравляем! Вы нашли все кактусы! 🎉';
+                            } else {
+                                messageEl.textContent = `Найдено ${foundCacti} из ${TOTAL_CACTI} кактусов. Продолжайте!`;
+                            }
+                        } else {
+                            messageEl.textContent = '❌ Это не кактус! Попробуйте ещё.';
+                        }
+                    });
+                    container.appendChild(img);
+                });
+            }
+
+            function newGame() {
+                plants = generatePlants();
+                plants.forEach(p => { p.x = undefined; p.y = undefined; });
+                foundCacti = 0;
+                gameOver = false;
+                messageEl.textContent = 'Найди 3 кактуса!';
+                render();
+            }
+
+            document.getElementById('reset-btn').addEventListener('click', newGame);
+            newGame();
+        })();
+    </script>
+</body>
+</html>
